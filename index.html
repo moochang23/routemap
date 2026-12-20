@@ -38,6 +38,10 @@ h2{margin:0 0 10px;font-size:14px;font-weight:700}
 .route .nm small{display:block;font-weight:400;color:var(--sub);font-size:12.5px}
 .route .ct{font-size:12.5px;color:var(--sub);text-align:right;white-space:nowrap}
 .route.off{opacity:.45}
+.route .pl{display:inline-block;font-size:11px;font-weight:700;color:var(--warn);border:1px dashed var(--warn);border-radius:4px;padding:0 4px;margin-left:4px;vertical-align:1px}
+.sw.plan{background:none!important;border:2px dashed var(--c)}
+.check{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:8px;min-height:32px}
+.check input{width:18px;height:18px;margin:0}
 .row{display:flex;gap:8px;align-items:center}
 .row input[type=text],.row input[type=password]{flex:1;border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:16px;min-height:42px}
 .btn{border:0;border-radius:8px;padding:9px 14px;min-height:42px;background:var(--accent);color:#fff;font-weight:600;white-space:nowrap}
@@ -54,9 +58,11 @@ details summary{cursor:pointer;font-weight:700;font-size:14px;padding:4px 0}
 .status.err{color:#b91c1c}
 .sample{font-size:12px;color:var(--warn);margin:0 0 4px}
 /* 지도 위 마커 */
-.pin{transform:translate(-50%,-50%);display:grid;place-items:center;min-width:24px;height:24px;padding:0 5px;border-radius:12px;border:2px solid #fff;color:#fff;font:700 12px/1 "Pretendard Variable",sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer}
+.pin{transform:translate(calc(-50% + var(--dx,0px)),calc(-50% + var(--dy,0px)));transition:transform .15s;display:grid;place-items:center;min-width:24px;height:24px;padding:0 5px;border-radius:12px;border:2px solid #fff;color:#fff;font:700 12px/1 "Pretendard Variable",sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer}
 .pin.hub{border-radius:6px;background:#111418;height:28px;padding:0 8px;font-size:12px}
 .pin.trm{border-radius:6px;background:#7c2d12;height:28px;padding:0 8px;font-size:12px}
+.pin.plan{background:#fff!important;border:2px dashed var(--c);color:var(--c)}
+.pin.moved{box-shadow:0 0 0 2px rgba(0,0,0,.25),0 1px 4px rgba(0,0,0,.35)}
 .pin.q{background:#dc2626;width:16px;min-width:16px;height:16px;padding:0;border:3px solid #fff}
 .card{transform:translate(-50%,calc(-100% - 22px));background:#fff;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.25);padding:10px 12px;font:13px/1.45 "Pretendard Variable",sans-serif;color:#111418;min-width:200px;max-width:280px}
 .card b{font-size:14px}
@@ -94,6 +100,7 @@ details summary{cursor:pointer;font-weight:700;font-size:14px;padding:4px 0}
     <section>
       <h2>노선</h2>
       <div id="routes"></div>
+      <label class="check"><input type="checkbox" id="showPlan" checked> 예정 노선 표시 <span class="hint" style="margin:0">(점선)</span></label>
       <div class="row" style="margin-top:8px">
         <button class="btn ghost" id="allOn" type="button">전체 선택</button>
         <button class="btn ghost" id="fit" type="button">전체 보기</button>
@@ -128,6 +135,20 @@ details summary{cursor:pointer;font-weight:700;font-size:14px;padding:4px 0}
 
     <section>
       <details>
+        <summary>관리자: 공개용 CSV 만들기</summary>
+        <p class="hint">현재 불러온 데이터에 주소로 찾은 위도·경도를 채워 CSV로 내려받습니다. 다음부터는 주소 변환 없이 바로 표시됩니다.</p>
+        <label class="check"><input type="checkbox" id="optMask" checked> 셀러명 가운데 2글자 * 처리 (거점·터미널 제외)</label>
+        <label class="check"><input type="checkbox" id="optAddr"> 주소를 앞 3단어(시·군·구/읍·면·동)까지만 남기기</label>
+        <div class="row" style="margin-top:8px">
+          <button class="btn" id="exportCsv" type="button">CSV 내려받기</button>
+        </div>
+        <p class="hint">마스킹은 내려받는 파일에만 적용되고, 지금 화면에는 원본이 그대로 보입니다. 위도·경도와 paths.json에는 정확한 위치가 남습니다.</p>
+        <div class="status" id="exportStatus"></div>
+      </details>
+    </section>
+
+    <section>
+      <details>
         <summary>관리자: 실제 도로 경로 만들기 (선택)</summary>
         <p class="hint">기본은 경유 순서대로 직선을 잇습니다. 카카오모빌리티 길찾기 API로 실제 도로를 따라가는 선을 만든 뒤 <code>data/paths.json</code>으로 저장해 함께 올리면, 모든 사용자에게 도로 경로가 보입니다. REST API 키는 저장되지 않으며 이 화면에서만 사용됩니다.</p>
         <div class="row" style="margin-top:8px">
@@ -150,11 +171,12 @@ details summary{cursor:pointer;font-weight:700;font-size:14px;padding:4px 0}
   </div>
 </div>
 
+<script src="config.js"></script>
 <script>
 {
 /* =================== 설정 (여기만 수정) =================== */
 const CONFIG = {
-  KAKAO_JS_KEY: '06f30128d880d817dee85a59fcde2006',                // ← 카카오디벨로퍼스의 'JavaScript 키'를 따옴표 안에 붙여넣기
+  KAKAO_JS_KEY: window.ROUTEMAP_KAKAO_KEY || '',   // config.js 파일에서 읽음 (index.html은 수정할 필요 없음)
   DATA_URL: 'data/routes.csv',     // 노선 데이터
   PATHS_URL: 'data/paths.json',    // (선택) 도로 경로 파일
   DEFAULT_RADIUS_KM: 2
@@ -163,13 +185,13 @@ const CONFIG = {
 
 const COLORS = ['#2563eb','#e11d48','#059669','#d97706','#7c3aed','#0891b2','#be185d','#65a30d','#ea580c','#4f46e5'];
 const DAYS = ['월','화','수','목','금','토','일'];
-const FIELDS = {routeId:'노선ID',routeName:'노선명',vehicle:'차량',days:'운행요일',seq:'순번',type:'구분',name:'지점명',addr:'주소',lat:'위도',lng:'경도',time:'도착시간',note:'비고'};
+const FIELDS = {routeId:'노선ID',routeName:'노선명',vehicle:'차량',days:'운행요일',seq:'순번',type:'구분',name:'지점명',addr:'주소',lat:'위도',lng:'경도',time:'도착시간',note:'비고',status:'상태'};
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-const S = { stops: [], routes: [], paths: {}, day: 'all', hidden: new Set(), radiusKm: CONFIG.DEFAULT_RADIUS_KM, src: '-' };
-let map, geocoder, places, layers = [], circles = [], card = null, qMarker = null;
+const S = { stops: [], routes: [], paths: {}, day: 'all', hidden: new Set(), showPlan: true, radiusKm: CONFIG.DEFAULT_RADIUS_KM, src: '-' };
+let map, geocoder, places, layers = [], circles = [], pins = [], card = null, qMarker = null;
 
 /* ---------- 샘플 데이터 (data/routes.csv를 못 읽을 때 사용) ---------- */
 const SAMPLE_CSV = `노선ID,노선명,차량,운행요일,순번,구분,지점명,주소,위도,경도,도착시간,비고
@@ -240,7 +262,7 @@ function toStops(text) {
       vehicle: g('vehicle'), days: g('days'), seq: parseFloat(g('seq')) || 0,
       type: g('type') || '셀러', name: g('name'), addr: g('addr'),
       lat: isFinite(lat) ? lat : null, lng: isFinite(lng) ? lng : null,
-      time: g('time'), note: g('note')
+      time: g('time'), note: g('note'), status: g('status')
     };
   }).filter(s => s.routeId);
 }
@@ -259,7 +281,9 @@ function buildRoutes() {
   S.routes = [...by.entries()].map(([id, stops], i) => {
     stops.sort((a, b) => a.seq - b.seq);
     const f = stops[0];
-    return { id, name: f.routeName, vehicle: f.vehicle, days: f.days, color: COLORS[i % COLORS.length], stops };
+    const st = stops.map(s => s.status).find(Boolean) || '';
+    const plan = /예정/.test(st) || (!st && /^\s*[(\[]?\s*예정/.test(f.routeName));
+    return { id, name: f.routeName, vehicle: f.vehicle, days: f.days, color: COLORS[i % COLORS.length], stops, plan };
   });
 }
 
@@ -288,7 +312,7 @@ const fmtKm = m => m < 1000 ? Math.round(m) + 'm' : (m/1000).toFixed(1) + 'km';
 
 /* ---------- 필터 ---------- */
 const runsOn = (r, d) => d === 'all' || (r.days || '').includes(d) || !r.days;
-const visible = r => !S.hidden.has(r.id) && runsOn(r, S.day);
+const visible = r => !S.hidden.has(r.id) && runsOn(r, S.day) && (S.showPlan || !r.plan);
 
 /* ---------- 패널 ---------- */
 function renderPanel() {
@@ -296,15 +320,16 @@ function renderPanel() {
     .map(([v, l]) => `<button type="button" class="chip" data-d="${v}" aria-pressed="${S.day === v}">${l}</button>`).join('');
   $('routes').innerHTML = S.routes.map(r => {
     const sellers = r.stops.filter(s => s.type === '셀러').length;
-    const on = runsOn(r, S.day);
+    const on = runsOn(r, S.day) && (S.showPlan || !r.plan);
     return `<label class="route${on ? '' : ' off'}">
       <input type="checkbox" data-r="${esc(r.id)}" ${S.hidden.has(r.id) ? '' : 'checked'}>
-      <span class="sw" style="background:${r.color}"></span>
-      <span class="nm">${esc(r.name)}<small>${esc(r.vehicle)} · ${esc(r.days || '요일 미지정')}</small></span>
+      <span class="sw${r.plan ? ' plan' : ''}" style="background:${r.color};--c:${r.color}"></span>
+      <span class="nm">${esc(r.name)}${r.plan ? '<span class="pl">예정</span>' : ''}<small>${esc(r.vehicle)} · ${esc(r.days || '요일 미지정')}</small></span>
       <span class="ct">셀러 ${sellers}</span></label>`;
   }).join('');
   const sellerKeys = new Set(S.stops.filter(s => s.type === '셀러').map(s => s.name + '|' + s.addr));
-  $('mRoutes').textContent = S.routes.length;
+  const nPlan = S.routes.filter(r => r.plan).length;
+  $('mRoutes').textContent = (S.routes.length - nPlan) + (nPlan ? ` (+예정 ${nPlan})` : '');
   $('mSellers').textContent = sellerKeys.size;
   $('mSrc').textContent = S.src;
 }
@@ -313,6 +338,7 @@ function renderPanel() {
 function clearMap() {
   layers.forEach(l => l.setMap(null)); layers = [];
   circles.forEach(c => c.setMap(null)); circles = [];
+  pins = [];
   closeCard();
 }
 
@@ -335,7 +361,8 @@ function drawMap() {
     const line = routeLine(r);
     if (line.length > 1) {
       const pl = new K.Polyline({ path: line.map(p => new K.LatLng(p.lat, p.lng)),
-        strokeWeight: 5, strokeColor: r.color, strokeOpacity: .85, strokeStyle: 'solid', endArrow: true });
+        strokeWeight: r.plan ? 4 : 5, strokeColor: r.color, strokeOpacity: r.plan ? .7 : .85,
+        strokeStyle: r.plan ? 'shortdash' : 'solid', endArrow: true });
       pl.setMap(map); layers.push(pl);
     }
     let n = 0;
@@ -344,11 +371,13 @@ function drawMap() {
       const pos = new K.LatLng(s.lat, s.lng);
       if (s.type === '셀러') {
         n++;
-        const ov = new K.CustomOverlay({ position: pos, content: pinEl('', String(n), r.color, () => openCard(s, pos)), zIndex: 3 });
-        ov.setMap(map); layers.push(ov);
+        const el = pinEl(r.plan ? 'plan' : '', String(n), r.color, () => openCard(s, pos));
+        el.style.setProperty('--c', r.color);
+        const ov = new K.CustomOverlay({ position: pos, content: el, zIndex: 3 });
+        ov.setMap(map); layers.push(ov); pins.push({ el, pos });
         if (S.radiusKm > 0) {
           const c = new K.Circle({ center: pos, radius: S.radiusKm * 1000, strokeWeight: 1, strokeColor: r.color,
-            strokeOpacity: .35, fillColor: r.color, fillOpacity: .08 });
+            strokeOpacity: .35, strokeStyle: r.plan ? 'shortdash' : 'solid', fillColor: r.color, fillOpacity: r.plan ? .04 : .08 });
           c.setMap(map); circles.push(c);
         }
       } else {
@@ -362,6 +391,33 @@ function drawMap() {
     const ov = new K.CustomOverlay({ position: pos, content: pinEl(cls, s.name, null, () => openCard(s, pos)), zIndex: 4 });
     ov.setMap(map); layers.push(ov);
   }
+  spread();
+}
+
+/* 가까이 겹친 셀러 마커를 원형으로 벌려 표시 (표시 위치만 이동, 실제 좌표는 그대로) */
+function spread() {
+  if (!map || !pins.length) return;
+  const proj = map.getProjection();
+  const pts = pins.map(p => { const c = proj.containerPointFromCoords(p.pos); return { x: c.x, y: c.y }; });
+  const used = new Array(pins.length).fill(false), GAP = 26;
+  for (let i = 0; i < pins.length; i++) {
+    if (used[i]) continue;
+    const grp = [i]; used[i] = true;
+    for (let j = i + 1; j < pins.length; j++) {
+      if (!used[j] && grp.some(k => Math.hypot(pts[k].x - pts[j].x, pts[k].y - pts[j].y) < GAP)) { grp.push(j); used[j] = true; }
+    }
+    if (grp.length === 1) { setOff(pins[i].el, 0, 0); continue; }
+    const rad = 14 + grp.length * 4;
+    grp.forEach((k, n) => {
+      const a = -Math.PI / 2 + n * 2 * Math.PI / grp.length;
+      setOff(pins[k].el, Math.round(Math.cos(a) * rad), Math.round(Math.sin(a) * rad));
+    });
+  }
+}
+function setOff(el, dx, dy) {
+  el.style.setProperty('--dx', dx + 'px'); el.style.setProperty('--dy', dy + 'px');
+  el.classList.toggle('moved', dx !== 0 || dy !== 0);
+  el.title = dx || dy ? '근처 마커와 겹쳐 옆으로 옮겨 표시됨' : '';
 }
 
 function routesAt(s) {
@@ -377,7 +433,7 @@ function openCard(s, pos) {
     <b>${esc(s.name)}</b> <span style="color:#5b6470">${esc(s.type)}</span><br>
     ${esc(s.addr)}<br>
     ${s.time ? '도착 ' + esc(s.time) : ''}${s.note ? ' · ' + esc(s.note) : ''}
-    ${rs.map(r => `<div class="r"><i style="background:${r.color}"></i>${esc(r.name)} · ${esc(r.days)}</div>`).join('')}`;
+    ${rs.map(r => `<div class="r"><i style="background:${r.color}"></i>${esc(r.name)} · ${esc(r.days)}${r.plan ? ' · 예정' : ''}</div>`).join('')}`;
   el.querySelector('.x').addEventListener('click', closeCard);
   card = new kakao.maps.CustomOverlay({ position: pos, content: el, zIndex: 10 });
   card.setMap(map);
@@ -431,7 +487,7 @@ async function search(q) {
   qMarker.setMap(map);
   map.setLevel(8); map.panTo(new kakao.maps.LatLng(p.lat, p.lng));
 
-  const res = S.routes.filter(r => runsOn(r, S.day)).map(r => {
+  const res = S.routes.filter(r => runsOn(r, S.day) && (S.showPlan || !r.plan)).map(r => {
     const line = routeLine(r);
     let dLine = Infinity;
     for (let i = 1; i < line.length; i++) dLine = Math.min(dLine, segDistM(p, line[i-1], line[i]));
@@ -445,7 +501,7 @@ async function search(q) {
   const rad = S.radiusKm * 1000;
   out.innerHTML = `<div><b>${esc(g.label)}</b></div><ol>${res.map(x => {
     const near = x.best && x.best.d <= rad;
-    return `<li><span style="color:${x.r.color};font-weight:700">${esc(x.r.name)}</span> (${esc(x.r.days)})<br>
+    return `<li><span style="color:${x.r.color};font-weight:700">${esc(x.r.name)}</span> (${esc(x.r.days)}${x.r.plan ? ' · 예정' : ''})<br>
       노선까지 ${fmtKm(x.dLine)}${x.best ? ` · 최근접 셀러 ${esc(x.best.s.name)} ${fmtKm(x.best.d)}` : ''}
       ${S.radiusKm > 0 ? `<span class="tag${near ? '' : ' far'}">${near ? '권역 내' : '권역 밖'}</span>` : ''}</li>`;
   }).join('')}</ol><p class="hint">노선까지 거리는 ${Object.keys(S.paths).length ? '도로 경로 선' : '경유지 사이 직선'} 기준 직선거리입니다.</p>`;
@@ -523,7 +579,7 @@ function loadKakao() {
   if (!CONFIG.KAKAO_JS_KEY) {
     showSetup('카카오맵 키 설정이 필요합니다', `<ol>
       <li>카카오디벨로퍼스에서 앱을 만들고 <b>카카오맵 사용 설정</b>을 켭니다.</li>
-      <li><b>JavaScript 키</b>를 복사해 <code>index.html</code> 위쪽 <code>KAKAO_JS_KEY</code>에 붙여넣습니다.</li>
+      <li><b>JavaScript 키</b>를 복사해 <code>config.js</code>의 따옴표 안에 붙여넣습니다.</li>
       <li>JavaScript 키의 <b>JavaScript SDK 도메인</b>에 이 페이지 주소를 등록합니다.<br>현재 주소: <code>${esc(host)}</code></li></ol>
       <p class="hint">왼쪽 패널의 노선 목록과 데이터 불러오기는 키 없이도 확인할 수 있습니다.</p>`);
     return;
@@ -542,6 +598,8 @@ function loadKakao() {
       map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
       map.addControl(new kakao.maps.MapTypeControl(), kakao.maps.ControlPosition.TOPRIGHT);
       kakao.maps.event.addListener(map, 'click', closeCard);
+      kakao.maps.event.addListener(map, 'zoom_changed', spread);
+      kakao.maps.event.addListener(map, 'idle', spread);
       geocoder = new kakao.maps.services.Geocoder();
       places = new kakao.maps.services.Places();
       initialData();
@@ -569,6 +627,40 @@ $('routes').addEventListener('change', e => {
 });
 $('allOn').addEventListener('click', () => { S.hidden.clear(); S.day = 'all'; renderPanel(); drawMap(); fitAll(); });
 $('fit').addEventListener('click', fitAll);
+$('showPlan').addEventListener('change', e => { S.showPlan = e.target.checked; renderPanel(); drawMap(); });
+
+/* 셀러명 마스킹: 가운데 2글자를 * 로 (2글자 이하는 마지막 1글자, 3글자는 뒤 2글자) */
+function maskName(name) {
+  const c = [...String(name || '')];
+  if (!c.length || c.includes('*')) return c.join('');
+  if (c.length <= 2) { c[c.length - 1] = '*'; return c.join(''); }
+  const st = c.length === 3 ? 1 : Math.floor((c.length - 2) / 2);
+  c[st] = '*'; c[st + 1] = '*';
+  return c.join('');
+}
+const cell = v => { v = String(v ?? ''); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+$('exportCsv').addEventListener('click', () => {
+  const st = $('exportStatus');
+  if (!S.stops.length) { st.textContent = '불러온 데이터가 없습니다.'; st.className = 'status err'; return; }
+  const mask = $('optMask').checked, cut = $('optAddr').checked;
+  const keys = Object.keys(FIELDS);
+  const lines = [keys.map(k => FIELDS[k]).join(',')];
+  const rows = [...S.stops].sort((a, b) => a.line - b.line);
+  let nMask = 0, noPos = 0;
+  for (const s of rows) {
+    const o = { ...s };
+    if (mask && o.type === '셀러') { const m = maskName(o.name); if (m !== o.name) nMask++; o.name = m; }
+    if (cut && o.addr) o.addr = o.addr.trim().split(/\s+/).slice(0, 3).join(' ');
+    if (o.lat == null) noPos++;
+    o.lat = o.lat == null ? '' : o.lat.toFixed(6);
+    o.lng = o.lng == null ? '' : o.lng.toFixed(6);
+    if (!o.status) o.status = S.routes.find(r => r.id === o.routeId)?.plan ? '예정' : '운행';
+    lines.push(keys.map(k => cell(o[k])).join(','));
+  }
+  download('routes.csv', '\uFEFF' + lines.join('\n') + '\n', 'text/csv;charset=utf-8');
+  st.className = 'status' + (noPos ? ' err' : '');
+  st.textContent = `${rows.length}행 저장 · 셀러명 마스킹 ${nMask}건` + (noPos ? ` · 위치를 못 찾은 ${noPos}행은 좌표가 비어 있음` : '') + `\n받은 파일을 data 폴더의 routes.csv로 교체해 올리세요.`;
+});
 $('radius').addEventListener('input', e => { S.radiusKm = +e.target.value; $('radiusVal').textContent = S.radiusKm; drawMap(); });
 $('searchForm').addEventListener('submit', e => { e.preventDefault(); const q = $('q').value.trim(); if (q) search(q); });
 $('file').addEventListener('change', async e => {
@@ -585,7 +677,7 @@ function download(name, text, type) {
 }
 $('tpl').addEventListener('click', () => {
   const head = Object.values(FIELDS).join(',');
-  const ex = 'R1,예시노선,차량번호,월화수목금,0,거점,G배송 거점,경기 OO시 OO로 123,,,13:00,출발\nR1,예시노선,차량번호,월화수목금,1,셀러,셀러명,경기 OO시 OO로 45,,,14:00,위도·경도를 비우면 주소로 자동 변환';
+  const ex = 'R1,예시노선,차량번호,월화수목금,0,거점,G배송 거점,경기 OO시 OO로 123,,,13:00,출발,운행\nR1,예시노선,차량번호,월화수목금,1,셀러,셀러명,경기 OO시 OO로 45,,,14:00,위도·경도를 비우면 주소로 자동 변환,운행';
   download('routes_template.csv', '\uFEFF' + head + '\n' + ex + '\n', 'text/csv;charset=utf-8');
 });
 let newPaths = null;
