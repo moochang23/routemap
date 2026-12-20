@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>G배송 노선현황도</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* ============================================================
+   설정은 아래 스크립트 맨 위 CONFIG 한 곳만 고치면 됩니다.
+   ============================================================ */
+:root{--bg:#f4f5f7;--panel:#fff;--ink:#111418;--sub:#5b6470;--line:#e3e6ea;--accent:#1d4ed8;--warn:#b45309}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Pretendard Variable",Pretendard,-apple-system,"Malgun Gothic",sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button,input,select{font:inherit}
+button{cursor:pointer}
+.app{display:grid;grid-template-columns:380px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100vh}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:12px 20px;background:#111418;color:#fff}
+header h1{margin:0;font-size:20px;font-weight:800;letter-spacing:-.01em}
+header .meta{font-size:13px;color:#c7ccd3}
+header .meta b{color:#fff;font-weight:600}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:16px 18px 40px}
+#map{position:relative;width:100%;height:100%;background:#dfe3e8}
+section{padding:14px 0;border-bottom:1px solid var(--line)}
+section:last-child{border-bottom:0}
+h2{margin:0 0 10px;font-size:14px;font-weight:700}
+.hint{font-size:13px;color:var(--sub);margin:6px 0 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:14px;min-height:36px}
+.chip[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.route{display:grid;grid-template-columns:20px 14px minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 4px;border-radius:8px}
+.route:hover{background:#f6f7f9}
+.route input{width:18px;height:18px;margin:0}
+.route .sw{width:14px;height:14px;border-radius:4px}
+.route .nm{font-weight:600;font-size:14px;line-height:1.3}
+.route .nm small{display:block;font-weight:400;color:var(--sub);font-size:12.5px}
+.route .ct{font-size:12.5px;color:var(--sub);text-align:right;white-space:nowrap}
+.route.off{opacity:.45}
+.row{display:flex;gap:8px;align-items:center}
+.row input[type=text],.row input[type=password]{flex:1;border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:16px;min-height:42px}
+.btn{border:0;border-radius:8px;padding:9px 14px;min-height:42px;background:var(--accent);color:#fff;font-weight:600;white-space:nowrap}
+.btn.ghost{background:#eef1f5;color:var(--ink)}
+.btn:focus-visible,.chip:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=range]{width:100%}
+.result{margin-top:10px;font-size:14px}
+.result ol{margin:6px 0 0;padding-left:18px}
+.result li{margin:4px 0}
+.tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:999px;background:#e8f5ee;color:#06603a;font-weight:600}
+.tag.far{background:#fdf1e4;color:var(--warn)}
+details summary{cursor:pointer;font-weight:700;font-size:14px;padding:4px 0}
+.status{font-size:13px;color:var(--sub);margin-top:8px;white-space:pre-line}
+.status.err{color:#b91c1c}
+.sample{font-size:12px;color:var(--warn);margin:0 0 4px}
+/* 지도 위 마커 */
+.pin{transform:translate(-50%,-50%);display:grid;place-items:center;min-width:24px;height:24px;padding:0 5px;border-radius:12px;border:2px solid #fff;color:#fff;font:700 12px/1 "Pretendard Variable",sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer}
+.pin.hub{border-radius:6px;background:#111418;height:28px;padding:0 8px;font-size:12px}
+.pin.trm{border-radius:6px;background:#7c2d12;height:28px;padding:0 8px;font-size:12px}
+.pin.q{background:#dc2626;width:16px;min-width:16px;height:16px;padding:0;border:3px solid #fff}
+.card{transform:translate(-50%,calc(-100% - 22px));background:#fff;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.25);padding:10px 12px;font:13px/1.45 "Pretendard Variable",sans-serif;color:#111418;min-width:200px;max-width:280px}
+.card b{font-size:14px}
+.card .x{float:right;border:0;background:none;font-size:16px;line-height:1;padding:0 0 0 8px;color:#5b6470}
+.card .r{display:flex;align-items:center;gap:6px;margin-top:4px}
+.card .r i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.setup{position:absolute;inset:0;display:none;place-items:center;padding:20px;background:#eef1f5;z-index:5}
+.setup.on{display:grid}
+.setup div{max-width:520px;background:#fff;border-radius:14px;padding:22px 24px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.setup h3{margin:0 0 8px;font-size:18px}
+.setup ol{padding-left:20px;margin:8px 0 0}
+.setup code{background:#f1f3f6;padding:1px 5px;border-radius:4px;font-size:13px}
+@media(max-width:860px){
+  .app{grid-template-columns:1fr;grid-template-rows:auto 60vh auto;height:auto}
+  #map{height:60vh}
+  aside{border-right:0;border-top:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>G배송 노선현황도</h1>
+    <span class="meta">운행 노선 <b id="mRoutes">-</b> · 셀러 출고지 <b id="mSellers">-</b> · 데이터 <b id="mSrc">-</b></span>
+  </header>
+
+  <aside>
+    <p class="sample" id="sampleNote" hidden>지금 보이는 노선과 셀러는 샘플 데이터입니다.</p>
+
+    <section>
+      <h2>운행 요일</h2>
+      <div class="chips" id="days"></div>
+    </section>
+
+    <section>
+      <h2>노선</h2>
+      <div id="routes"></div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn ghost" id="allOn" type="button">전체 선택</button>
+        <button class="btn ghost" id="fit" type="button">전체 보기</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>영업 권역 표시</h2>
+      <input type="range" id="radius" min="0" max="5" step="0.5" value="2" aria-label="셀러 출고지 반경(km)">
+      <p class="hint">셀러 출고지 반경 <b id="radiusVal">2</b>km를 지도에 표시합니다. 이 원 안의 셀러는 기존 노선에 추가 편입을 검토할 수 있는 후보입니다. 0이면 숨깁니다.</p>
+    </section>
+
+    <section>
+      <h2>주소로 인근 노선 찾기</h2>
+      <form class="row" id="searchForm">
+        <input type="text" id="q" placeholder="셀러 주소 또는 상호" autocomplete="off">
+        <button class="btn" type="submit">찾기</button>
+      </form>
+      <div class="result" id="searchResult"></div>
+    </section>
+
+    <section>
+      <h2>데이터 불러오기</h2>
+      <div class="row">
+        <label class="btn ghost" for="file" style="display:inline-grid;place-items:center">CSV 파일 열기</label>
+        <input type="file" id="file" accept=".csv,text/csv" hidden>
+        <button class="btn ghost" id="tpl" type="button">입력 양식 받기</button>
+      </div>
+      <p class="hint">엑셀에서 '다른 이름으로 저장 → CSV'로 저장한 파일을 열면 이 화면에만 반영됩니다(서버로 전송되지 않음). 모두에게 반영하려면 <code>data/routes.csv</code>를 교체해 올립니다.</p>
+      <div class="status" id="status"></div>
+    </section>
+
+    <section>
+      <details>
+        <summary>관리자: 실제 도로 경로 만들기 (선택)</summary>
+        <p class="hint">기본은 경유 순서대로 직선을 잇습니다. 카카오모빌리티 길찾기 API로 실제 도로를 따라가는 선을 만든 뒤 <code>data/paths.json</code>으로 저장해 함께 올리면, 모든 사용자에게 도로 경로가 보입니다. REST API 키는 저장되지 않으며 이 화면에서만 사용됩니다.</p>
+        <div class="row" style="margin-top:8px">
+          <input type="password" id="restKey" placeholder="REST API 키" autocomplete="off">
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn" id="mkPath" type="button">도로 경로 생성</button>
+          <button class="btn ghost" id="savePath" type="button" disabled>paths.json 저장</button>
+        </div>
+        <div class="status" id="pathStatus"></div>
+      </details>
+    </section>
+  </aside>
+
+  <div id="map">
+    <div class="setup" id="setup"><div>
+      <h3 id="setupTitle">카카오맵 키 설정이 필요합니다</h3>
+      <div id="setupBody"></div>
+    </div></div>
+  </div>
+</div>
+
+<script>
+{
+/* =================== 설정 (여기만 수정) =================== */
+const CONFIG = {
+  KAKAO_JS_KEY: '',                // ← 카카오디벨로퍼스의 'JavaScript 키'를 따옴표 안에 붙여넣기
+  DATA_URL: 'data/routes.csv',     // 노선 데이터
+  PATHS_URL: 'data/paths.json',    // (선택) 도로 경로 파일
+  DEFAULT_RADIUS_KM: 2
+};
+/* ========================================================== */
+
+const COLORS = ['#2563eb','#e11d48','#059669','#d97706','#7c3aed','#0891b2','#be185d','#65a30d','#ea580c','#4f46e5'];
+const DAYS = ['월','화','수','목','금','토','일'];
+const FIELDS = {routeId:'노선ID',routeName:'노선명',vehicle:'차량',days:'운행요일',seq:'순번',type:'구분',name:'지점명',addr:'주소',lat:'위도',lng:'경도',time:'도착시간',note:'비고'};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const S = { stops: [], routes: [], paths: {}, day: 'all', hidden: new Set(), radiusKm: CONFIG.DEFAULT_RADIUS_KM, src: '-' };
+let map, geocoder, places, layers = [], circles = [], card = null, qMarker = null;
+
+/* ---------- 샘플 데이터 (data/routes.csv를 못 읽을 때 사용) ---------- */
+const SAMPLE_CSV = `노선ID,노선명,차량,운행요일,순번,구분,지점명,주소,위도,경도,도착시간,비고
+R1,성남·분당 순회,경기80바1001,월화수목금,0,거점,G배송 거점(샘플),경기 군포시 (샘플),37.3617,126.9352,13:00,출발
+R1,성남·분당 순회,경기80바1001,월화수목금,1,셀러,샘플셀러 A01,경기 성남시 분당구 (샘플),37.3826,127.1189,14:00,의류
+R1,성남·분당 순회,경기80바1001,월화수목금,2,셀러,샘플셀러 A02,경기 성남시 중원구 (샘플),37.4316,127.1373,14:40,생활용품
+R1,성남·분당 순회,경기80바1001,월화수목금,3,셀러,샘플셀러 A03,경기 광주시 오포읍 (샘플),37.3622,127.2235,15:30,가구 소형
+R1,성남·분당 순회,경기80바1001,월화수목금,4,셀러,샘플셀러 A04,경기 용인시 수지구 (샘플),37.3220,127.0975,16:20,식품(상온)
+R1,성남·분당 순회,경기80바1001,월화수목금,5,거점,G배송 거점(샘플),경기 군포시 (샘플),37.3617,126.9352,17:30,하차·집하스캔
+R2,동탄·평택 순회,경기80바1002,월수금,0,거점,G배송 거점(샘플),경기 군포시 (샘플),37.3617,126.9352,12:30,출발
+R2,동탄·평택 순회,경기80바1002,월수금,1,셀러,샘플셀러 B01,경기 수원시 권선구 (샘플),37.2577,126.9718,13:10,잡화
+R2,동탄·평택 순회,경기80바1002,월수금,2,셀러,샘플셀러 B02,경기 화성시 동탄 (샘플),37.2005,127.0730,13:50,뷰티
+R2,동탄·평택 순회,경기80바1002,월수금,3,셀러,샘플셀러 B03,경기 오산시 (샘플),37.1499,127.0773,14:30,디지털
+R2,동탄·평택 순회,경기80바1002,월수금,4,셀러,샘플셀러 B04,경기 평택시 (샘플),36.9921,127.1129,15:30,생활용품
+R2,동탄·평택 순회,경기80바1002,월수금,5,거점,G배송 거점(샘플),경기 군포시 (샘플),37.3617,126.9352,17:20,하차·집하스캔
+R3,서해안 순회,경기80바1003,월화수목금,0,거점,G배송 거점(샘플),경기 군포시 (샘플),37.3617,126.9352,13:00,출발
+R3,서해안 순회,경기80바1003,월화수목금,1,셀러,샘플셀러 C01,경기 안산시 단원구 (샘플),37.3185,126.8090,13:40,의류
+R3,서해안 순회,경기80바1003,월화수목금,2,셀러,샘플셀러 C02,경기 시흥시 (샘플),37.3800,126.8029,14:20,식품(상온)
+R3,서해안 순회,경기80바1003,월화수목금,3,셀러,샘플셀러 C03,경기 부천시 (샘플),37.5035,126.7660,15:10,문구
+R3,서해안 순회,경기80바1003,월화수목금,4,셀러,샘플셀러 C04,경기 광명시 (샘플),37.4786,126.8646,15:50,잡화
+R3,서해안 순회,경기80바1003,월화수목금,5,거점,G배송 거점(샘플),경기 군포시 (샘플),37.3617,126.9352,16:40,하차·집하스캔
+R4,동부 순회,경기80바1004,화목,0,거점,G배송 거점(샘플),경기 군포시 (샘플),37.3617,126.9352,12:00,출발
+R4,동부 순회,경기80바1004,화목,1,셀러,샘플셀러 D01,경기 하남시 (샘플),37.5393,127.2148,13:00,가전 소형
+R4,동부 순회,경기80바1004,화목,2,셀러,샘플셀러 D02,경기 남양주시 (샘플),37.6360,127.2165,13:40,생활용품
+R4,동부 순회,경기80바1004,화목,3,셀러,샘플셀러 D03,경기 구리시 (샘플),37.5943,127.1296,14:20,의류
+R4,동부 순회,경기80바1004,화목,4,셀러,샘플셀러 D04,경기 이천시 (샘플),37.2720,127.4350,15:40,식품(상온)
+R4,동부 순회,경기80바1004,화목,5,간선,택배사 터미널(샘플),경기 용인시 처인구 (샘플),37.2340,127.2010,16:40,간선 상차
+R5,서북부 순회,경기80바1005,월화수목금,0,거점,G배송 거점(샘플),경기 군포시 (샘플),37.3617,126.9352,12:30,출발
+R5,서북부 순회,경기80바1005,월화수목금,1,셀러,샘플셀러 E01,경기 고양시 일산동구 (샘플),37.6584,126.7740,13:40,뷰티
+R5,서북부 순회,경기80바1005,월화수목금,2,셀러,샘플셀러 E02,경기 파주시 (샘플),37.7600,126.7800,14:20,가구 소형
+R5,서북부 순회,경기80바1005,월화수목금,3,셀러,샘플셀러 E03,경기 김포시 (샘플),37.6153,126.7156,15:10,잡화
+R5,서북부 순회,경기80바1005,월화수목금,4,셀러,샘플셀러 E04,인천 서구 (샘플),37.5456,126.6760,15:50,디지털
+R5,서북부 순회,경기80바1005,월화수목금,5,거점,G배송 거점(샘플),경기 군포시 (샘플),37.3617,126.9352,17:00,하차·집하스캔`;
+
+/* ---------- CSV ---------- */
+function parseCSV(text) {
+  text = text.replace(/^\uFEFF/, '');
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i+1] === '"') { cur += '"'; i++; } else q = false; }
+      else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(cur); cur = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i+1] === '\n') i++;
+      row.push(cur); rows.push(row); row = []; cur = '';
+    } else cur += c;
+  }
+  if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(v => v.trim() !== ''));
+}
+
+function toStops(text) {
+  const rows = parseCSV(text);
+  if (rows.length < 2) throw new Error('데이터 행이 없습니다.');
+  const head = rows[0].map(h => h.trim());
+  const idx = {};
+  for (const [k, label] of Object.entries(FIELDS)) idx[k] = head.indexOf(label);
+  const missing = ['routeId','seq','name'].filter(k => idx[k] < 0).map(k => FIELDS[k]);
+  if (missing.length) throw new Error('필수 열이 없습니다: ' + missing.join(', '));
+  return rows.slice(1).map((r, n) => {
+    const g = k => idx[k] >= 0 ? (r[idx[k]] ?? '').trim() : '';
+    const lat = parseFloat(g('lat')), lng = parseFloat(g('lng'));
+    return {
+      line: n + 2, routeId: g('routeId'), routeName: g('routeName') || g('routeId'),
+      vehicle: g('vehicle'), days: g('days'), seq: parseFloat(g('seq')) || 0,
+      type: g('type') || '셀러', name: g('name'), addr: g('addr'),
+      lat: isFinite(lat) ? lat : null, lng: isFinite(lng) ? lng : null,
+      time: g('time'), note: g('note')
+    };
+  }).filter(s => s.routeId);
+}
+
+function decode(buf) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+  catch { return new TextDecoder('euc-kr').decode(buf); }   // 엑셀 기본 CSV(한글) 대응
+}
+
+function buildRoutes() {
+  const by = new Map();
+  for (const s of S.stops) {
+    if (!by.has(s.routeId)) by.set(s.routeId, []);
+    by.get(s.routeId).push(s);
+  }
+  S.routes = [...by.entries()].map(([id, stops], i) => {
+    stops.sort((a, b) => a.seq - b.seq);
+    const f = stops[0];
+    return { id, name: f.routeName, vehicle: f.vehicle, days: f.days, color: COLORS[i % COLORS.length], stops };
+  });
+}
+
+/* ---------- 거리 계산 ---------- */
+const R_EARTH = 6371000;
+function distM(a, b) {
+  const toR = d => d * Math.PI / 180;
+  const dLat = toR(b.lat - a.lat), dLng = toR(b.lng - a.lng);
+  const h = Math.sin(dLat/2)**2 + Math.cos(toR(a.lat))*Math.cos(toR(b.lat))*Math.sin(dLng/2)**2;
+  return 2 * R_EARTH * Math.asin(Math.sqrt(h));
+}
+function segDistM(p, a, b) {      // 점 p와 선분 ab 사이 거리(근거리 평면 근사)
+  const kx = Math.cos(p.lat * Math.PI / 180) * 111320, ky = 110540;
+  const ax = (a.lng - p.lng) * kx, ay = (a.lat - p.lat) * ky;
+  const bx = (b.lng - p.lng) * kx, by = (b.lat - p.lat) * ky;
+  const dx = bx - ax, dy = by - ay, L = dx*dx + dy*dy;
+  let t = L ? -(ax*dx + ay*dy) / L : 0; t = Math.max(0, Math.min(1, t));
+  return Math.hypot(ax + t*dx, ay + t*dy);
+}
+function routeLine(r) {
+  const p = S.paths[r.id];
+  if (Array.isArray(p) && p.length > 1) return p.map(([lat, lng]) => ({ lat, lng }));
+  return r.stops.filter(s => s.lat != null).map(s => ({ lat: s.lat, lng: s.lng }));
+}
+const fmtKm = m => m < 1000 ? Math.round(m) + 'm' : (m/1000).toFixed(1) + 'km';
+
+/* ---------- 필터 ---------- */
+const runsOn = (r, d) => d === 'all' || (r.days || '').includes(d) || !r.days;
+const visible = r => !S.hidden.has(r.id) && runsOn(r, S.day);
+
+/* ---------- 패널 ---------- */
+function renderPanel() {
+  $('days').innerHTML = [['all','전체'], ...DAYS.map(d => [d, d])]
+    .map(([v, l]) => `<button type="button" class="chip" data-d="${v}" aria-pressed="${S.day === v}">${l}</button>`).join('');
+  $('routes').innerHTML = S.routes.map(r => {
+    const sellers = r.stops.filter(s => s.type === '셀러').length;
+    const on = runsOn(r, S.day);
+    return `<label class="route${on ? '' : ' off'}">
+      <input type="checkbox" data-r="${esc(r.id)}" ${S.hidden.has(r.id) ? '' : 'checked'}>
+      <span class="sw" style="background:${r.color}"></span>
+      <span class="nm">${esc(r.name)}<small>${esc(r.vehicle)} · ${esc(r.days || '요일 미지정')}</small></span>
+      <span class="ct">셀러 ${sellers}</span></label>`;
+  }).join('');
+  const sellerKeys = new Set(S.stops.filter(s => s.type === '셀러').map(s => s.name + '|' + s.addr));
+  $('mRoutes').textContent = S.routes.length;
+  $('mSellers').textContent = sellerKeys.size;
+  $('mSrc').textContent = S.src;
+}
+
+/* ---------- 지도 그리기 ---------- */
+function clearMap() {
+  layers.forEach(l => l.setMap(null)); layers = [];
+  circles.forEach(c => c.setMap(null)); circles = [];
+  closeCard();
+}
+
+function pinEl(cls, text, bg, onClick) {
+  const el = document.createElement('div');
+  el.className = 'pin ' + cls;
+  if (bg) el.style.background = bg;
+  el.textContent = text;
+  el.addEventListener('click', e => { e.stopPropagation(); onClick(); });
+  return el;
+}
+
+function drawMap() {
+  if (!map) return;
+  clearMap();
+  const K = kakao.maps;
+  const shared = new Map();   // 거점·터미널은 여러 노선이 공유 → 한 번만 표시
+  for (const r of S.routes) {
+    if (!visible(r)) continue;
+    const line = routeLine(r);
+    if (line.length > 1) {
+      const pl = new K.Polyline({ path: line.map(p => new K.LatLng(p.lat, p.lng)),
+        strokeWeight: 5, strokeColor: r.color, strokeOpacity: .85, strokeStyle: 'solid', endArrow: true });
+      pl.setMap(map); layers.push(pl);
+    }
+    let n = 0;
+    for (const s of r.stops) {
+      if (s.lat == null) continue;
+      const pos = new K.LatLng(s.lat, s.lng);
+      if (s.type === '셀러') {
+        n++;
+        const ov = new K.CustomOverlay({ position: pos, content: pinEl('', String(n), r.color, () => openCard(s, pos)), zIndex: 3 });
+        ov.setMap(map); layers.push(ov);
+        if (S.radiusKm > 0) {
+          const c = new K.Circle({ center: pos, radius: S.radiusKm * 1000, strokeWeight: 1, strokeColor: r.color,
+            strokeOpacity: .35, fillColor: r.color, fillOpacity: .08 });
+          c.setMap(map); circles.push(c);
+        }
+      } else {
+        const key = s.name + '|' + s.lat + '|' + s.lng;
+        if (!shared.has(key)) shared.set(key, { s, pos });
+      }
+    }
+  }
+  for (const { s, pos } of shared.values()) {
+    const cls = s.type === '간선' ? 'trm' : 'hub';
+    const ov = new K.CustomOverlay({ position: pos, content: pinEl(cls, s.name, null, () => openCard(s, pos)), zIndex: 4 });
+    ov.setMap(map); layers.push(ov);
+  }
+}
+
+function routesAt(s) {
+  return S.routes.filter(r => r.stops.some(x => x.name === s.name && x.lat === s.lat && x.lng === s.lng));
+}
+
+function openCard(s, pos) {
+  closeCard();
+  const rs = routesAt(s);
+  const el = document.createElement('div');
+  el.className = 'card';
+  el.innerHTML = `<button class="x" type="button" aria-label="닫기">×</button>
+    <b>${esc(s.name)}</b> <span style="color:#5b6470">${esc(s.type)}</span><br>
+    ${esc(s.addr)}<br>
+    ${s.time ? '도착 ' + esc(s.time) : ''}${s.note ? ' · ' + esc(s.note) : ''}
+    ${rs.map(r => `<div class="r"><i style="background:${r.color}"></i>${esc(r.name)} · ${esc(r.days)}</div>`).join('')}`;
+  el.querySelector('.x').addEventListener('click', closeCard);
+  card = new kakao.maps.CustomOverlay({ position: pos, content: el, zIndex: 10 });
+  card.setMap(map);
+}
+function closeCard() { if (card) { card.setMap(null); card = null; } }
+
+function fitAll() {
+  if (!map) return;
+  const b = new kakao.maps.LatLngBounds(); let any = false;
+  for (const r of S.routes) if (visible(r)) for (const s of r.stops) if (s.lat != null) { b.extend(new kakao.maps.LatLng(s.lat, s.lng)); any = true; }
+  if (any) map.setBounds(b, 40, 40, 40, 40);
+}
+
+/* ---------- 주소 → 좌표 (위도·경도가 빈 행) ---------- */
+function geocodeOne(q) {
+  return new Promise(res => {
+    if (!geocoder || !q) return res(null);
+    geocoder.addressSearch(q, (r, st) => {
+      if (st === kakao.maps.services.Status.OK && r[0]) return res({ lat: +r[0].y, lng: +r[0].x, label: r[0].address_name });
+      places.keywordSearch(q, (r2, st2) => {
+        if (st2 === kakao.maps.services.Status.OK && r2[0]) res({ lat: +r2[0].y, lng: +r2[0].x, label: r2[0].place_name + ' · ' + (r2[0].road_address_name || r2[0].address_name) });
+        else res(null);
+      });
+    });
+  });
+}
+
+async function fillCoords() {
+  const need = S.stops.filter(s => s.lat == null && s.addr);
+  if (!need.length || !geocoder) return [];
+  const cache = new Map(), fail = [];
+  for (const s of need) {
+    if (!cache.has(s.addr)) cache.set(s.addr, await geocodeOne(s.addr));
+    const g = cache.get(s.addr);
+    if (g) { s.lat = g.lat; s.lng = g.lng; } else fail.push(s);
+  }
+  return fail;
+}
+
+/* ---------- 인근 노선 찾기 ---------- */
+async function search(q) {
+  const out = $('searchResult');
+  if (!map) { out.textContent = '지도가 아직 준비되지 않았습니다.'; return; }
+  out.textContent = '찾는 중…';
+  const g = await geocodeOne(q);
+  if (!g) { out.textContent = '주소를 찾지 못했습니다. 도로명 주소나 시·구·동을 포함해 다시 입력해 주세요.'; return; }
+  const p = { lat: g.lat, lng: g.lng };
+  if (qMarker) qMarker.setMap(null);
+  const el = document.createElement('div'); el.className = 'pin q';
+  qMarker = new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(p.lat, p.lng), content: el, zIndex: 9 });
+  qMarker.setMap(map);
+  map.setLevel(8); map.panTo(new kakao.maps.LatLng(p.lat, p.lng));
+
+  const res = S.routes.filter(r => runsOn(r, S.day)).map(r => {
+    const line = routeLine(r);
+    let dLine = Infinity;
+    for (let i = 1; i < line.length; i++) dLine = Math.min(dLine, segDistM(p, line[i-1], line[i]));
+    let best = null;
+    for (const s of r.stops) if (s.type === '셀러' && s.lat != null) {
+      const d = distM(p, s); if (!best || d < best.d) best = { s, d };
+    }
+    return { r, dLine, best };
+  }).sort((a, b) => Math.min(a.dLine, a.best?.d ?? Infinity) - Math.min(b.dLine, b.best?.d ?? Infinity)).slice(0, 3);
+
+  const rad = S.radiusKm * 1000;
+  out.innerHTML = `<div><b>${esc(g.label)}</b></div><ol>${res.map(x => {
+    const near = x.best && x.best.d <= rad;
+    return `<li><span style="color:${x.r.color};font-weight:700">${esc(x.r.name)}</span> (${esc(x.r.days)})<br>
+      노선까지 ${fmtKm(x.dLine)}${x.best ? ` · 최근접 셀러 ${esc(x.best.s.name)} ${fmtKm(x.best.d)}` : ''}
+      ${S.radiusKm > 0 ? `<span class="tag${near ? '' : ' far'}">${near ? '권역 내' : '권역 밖'}</span>` : ''}</li>`;
+  }).join('')}</ol><p class="hint">노선까지 거리는 ${Object.keys(S.paths).length ? '도로 경로 선' : '경유지 사이 직선'} 기준 직선거리입니다.</p>`;
+}
+
+/* ---------- 도로 경로 생성 (카카오모빌리티 다중 경유지 길찾기) ---------- */
+async function roadPath(stops, key) {
+  const pts = stops.filter(s => s.lat != null);
+  const out = [];
+  const MAXW = 30;   // 한 번 호출당 경유지 상한(문서 기준 확인 필요) → 초과 시 나눠서 호출
+  for (let i = 0; i < pts.length - 1; i += MAXW + 1) {
+    const chunk = pts.slice(i, i + MAXW + 2);
+    if (chunk.length < 2) break;
+    const body = {
+      origin: { x: chunk[0].lng, y: chunk[0].lat },
+      destination: { x: chunk.at(-1).lng, y: chunk.at(-1).lat },
+      waypoints: chunk.slice(1, -1).map(s => ({ x: s.lng, y: s.lat })),
+      priority: 'RECOMMEND'
+    };
+    const res = await fetch('https://apis-navi.kakaomobility.com/v1/waypoints/directions', {
+      method: 'POST', headers: { 'Authorization': 'KakaoAK ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + (await res.text()).slice(0, 200));
+    const j = await res.json();
+    const rt = j.routes?.[0];
+    if (!rt || rt.result_code !== 0) throw new Error(rt?.result_msg || '경로 없음');
+    for (const sec of rt.sections) for (const road of sec.roads) {
+      const v = road.vertexes;
+      for (let k = 0; k < v.length; k += 2) out.push([+v[k+1].toFixed(6), +v[k].toFixed(6)]);
+    }
+  }
+  return out;
+}
+
+/* ---------- 데이터 적재 ---------- */
+async function loadText(text, src) {
+  S.stops = toStops(text);
+  S.src = src;
+  $('sampleNote').hidden = src !== '샘플';
+  const fail = await fillCoords();
+  buildRoutes();
+  S.hidden = new Set([...S.hidden].filter(id => S.routes.some(r => r.id === id)));
+  renderPanel(); drawMap(); fitAll();
+  const msg = [`${S.routes.length}개 노선, ${S.stops.length}개 지점을 불러왔습니다.`];
+  if (fail.length) msg.push('주소로 위치를 찾지 못한 행: ' + fail.map(s => `${s.line}행(${s.name})`).join(', '));
+  const noPos = S.stops.filter(s => s.lat == null && !s.addr);
+  if (noPos.length) msg.push('주소와 좌표가 모두 빈 행: ' + noPos.map(s => s.line + '행').join(', '));
+  setStatus(msg.join('\n'), fail.length || noPos.length);
+}
+function setStatus(t, err) { const e = $('status'); e.textContent = t; e.className = 'status' + (err ? ' err' : ''); }
+
+async function initialData() {
+  try {
+    const r = await fetch(CONFIG.PATHS_URL, { cache: 'no-store' });
+    if (r.ok) S.paths = await r.json();
+  } catch {}
+  try {
+    const r = await fetch(CONFIG.DATA_URL, { cache: 'no-store' });
+    if (!r.ok) throw 0;
+    const mod = r.headers.get('last-modified');
+    const when = mod ? new Date(mod) : null;
+    const label = when && !isNaN(when) ? `${when.getFullYear()}.${when.getMonth()+1}.${when.getDate()} 기준` : 'routes.csv';
+    const text = decode(await r.arrayBuffer());
+    await loadText(text, /\(샘플\)/.test(text) ? '샘플' : label);
+  } catch {
+    await loadText(SAMPLE_CSV, '샘플');
+  }
+}
+
+/* ---------- 카카오맵 SDK ---------- */
+function showSetup(title, html) { $('setupTitle').textContent = title; $('setupBody').innerHTML = html; $('setup').classList.add('on'); }
+
+function loadKakao() {
+  const host = location.protocol === 'file:' ? '(파일로 직접 열림)' : location.origin;
+  if (!CONFIG.KAKAO_JS_KEY) {
+    showSetup('카카오맵 키 설정이 필요합니다', `<ol>
+      <li>카카오디벨로퍼스에서 앱을 만들고 <b>카카오맵 사용 설정</b>을 켭니다.</li>
+      <li><b>JavaScript 키</b>를 복사해 <code>index.html</code> 위쪽 <code>KAKAO_JS_KEY</code>에 붙여넣습니다.</li>
+      <li>JavaScript 키의 <b>JavaScript SDK 도메인</b>에 이 페이지 주소를 등록합니다.<br>현재 주소: <code>${esc(host)}</code></li></ol>
+      <p class="hint">왼쪽 패널의 노선 목록과 데이터 불러오기는 키 없이도 확인할 수 있습니다.</p>`);
+    return;
+  }
+  if (location.protocol === 'file:') {
+    showSetup('웹 주소로 열어야 지도가 보입니다', `<p>카카오맵은 등록된 도메인에서만 동작합니다. 파일을 더블클릭해 열면 지도가 표시되지 않습니다. GitHub Pages 등에 올린 주소로 접속해 주세요.</p>`);
+    return;
+  }
+  const sc = document.createElement('script');
+  sc.src = 'https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&libraries=services&appkey=' + encodeURIComponent(CONFIG.KAKAO_JS_KEY);
+  sc.onload = () => {
+    if (!window.kakao?.maps) return domainErr(host);
+    kakao.maps.load(() => {
+      $('setup').classList.remove('on');
+      map = new kakao.maps.Map($('map'), { center: new kakao.maps.LatLng(37.45, 127.0), level: 10 });
+      map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
+      map.addControl(new kakao.maps.MapTypeControl(), kakao.maps.ControlPosition.TOPRIGHT);
+      kakao.maps.event.addListener(map, 'click', closeCard);
+      geocoder = new kakao.maps.services.Geocoder();
+      places = new kakao.maps.services.Places();
+      initialData();
+    });
+  };
+  sc.onerror = () => domainErr(host);
+  document.head.appendChild(sc);
+}
+function domainErr(host) {
+  showSetup('카카오맵을 불러오지 못했습니다', `<p>대부분 아래 둘 중 하나입니다.</p><ol>
+    <li>JavaScript 키의 <b>JavaScript SDK 도메인</b>에 <code>${esc(host)}</code>가 등록되지 않음</li>
+    <li>앱의 <b>카카오맵 사용 설정</b>이 꺼져 있거나, 붙여넣은 키가 JavaScript 키가 아님(REST API 키 등)</li></ol>
+    <p class="hint">등록 후 반영까지 수 분 걸릴 수 있습니다. 회사망에서 dapi.kakao.com이 차단된 경우에도 이 화면이 보입니다.</p>`);
+  initialData();
+}
+
+/* ---------- 이벤트 ---------- */
+$('days').addEventListener('click', e => {
+  const b = e.target.closest('[data-d]'); if (!b) return;
+  S.day = b.dataset.d; renderPanel(); drawMap();
+});
+$('routes').addEventListener('change', e => {
+  const id = e.target.dataset.r; if (!id) return;
+  e.target.checked ? S.hidden.delete(id) : S.hidden.add(id); drawMap();
+});
+$('allOn').addEventListener('click', () => { S.hidden.clear(); S.day = 'all'; renderPanel(); drawMap(); fitAll(); });
+$('fit').addEventListener('click', fitAll);
+$('radius').addEventListener('input', e => { S.radiusKm = +e.target.value; $('radiusVal').textContent = S.radiusKm; drawMap(); });
+$('searchForm').addEventListener('submit', e => { e.preventDefault(); const q = $('q').value.trim(); if (q) search(q); });
+$('file').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { await loadText(decode(await f.arrayBuffer()), f.name); }
+  catch (err) { setStatus('불러오기 실패: ' + err.message, true); }
+  e.target.value = '';
+});
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('tpl').addEventListener('click', () => {
+  const head = Object.values(FIELDS).join(',');
+  const ex = 'R1,예시노선,차량번호,월화수목금,0,거점,G배송 거점,경기 OO시 OO로 123,,,13:00,출발\nR1,예시노선,차량번호,월화수목금,1,셀러,셀러명,경기 OO시 OO로 45,,,14:00,위도·경도를 비우면 주소로 자동 변환';
+  download('routes_template.csv', '\uFEFF' + head + '\n' + ex + '\n', 'text/csv;charset=utf-8');
+});
+let newPaths = null;
+$('mkPath').addEventListener('click', async () => {
+  const key = $('restKey').value.trim(), st = $('pathStatus');
+  if (!key) { st.textContent = 'REST API 키를 입력해 주세요.'; st.className = 'status err'; return; }
+  newPaths = {}; st.className = 'status';
+  for (const r of S.routes) {
+    st.textContent = `${r.name} 경로 생성 중…`;
+    try { newPaths[r.id] = await roadPath(r.stops, key); }
+    catch (err) { st.textContent = `${r.name} 실패: ${err.message}\n(키 권한·쿼터·브라우저 호출 차단 여부를 확인해 주세요)`; st.className = 'status err'; newPaths = null; return; }
+  }
+  S.paths = newPaths; drawMap();
+  st.textContent = `${S.routes.length}개 노선의 도로 경로를 만들었습니다. 'paths.json 저장' 후 data 폴더에 올리면 모두에게 반영됩니다.`;
+  $('savePath').disabled = false;
+});
+$('savePath').addEventListener('click', () => { if (newPaths) download('paths.json', JSON.stringify(newPaths), 'application/json'); });
+
+renderPanel();
+loadKakao();
+if (!CONFIG.KAKAO_JS_KEY || location.protocol === 'file:') initialData();
+}
+</script>
+</body>
+</html>
