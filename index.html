@@ -110,7 +110,7 @@ details summary{cursor:pointer;font-weight:700;font-size:14px;padding:4px 0}
     <section>
       <h2>영업 권역 표시</h2>
       <input type="range" id="radius" min="0" max="10" step="0.5" value="2" aria-label="셀러 출고지 반경(km)">
-      <p class="hint">셀러 출고지 반경 <b id="radiusVal">2</b>km를 지도에 표시합니다. 이 원 안의 셀러는 기존 노선에 추가 편입을 검토할 수 있는 후보입니다. 0이면 숨깁니다.</p>
+      <p class="hint">셀러 출고지 반경 <b id="radiusVal">2</b>km를 지도에 표시합니다.</p>
     </section>
 
     <section>
@@ -129,20 +129,20 @@ details summary{cursor:pointer;font-weight:700;font-size:14px;padding:4px 0}
         <input type="file" id="file" accept=".csv,text/csv" hidden>
         <button class="btn ghost" id="tpl" type="button">입력 양식 받기</button>
       </div>
-      <p class="hint">엑셀에서 '다른 이름으로 저장 → CSV'로 저장한 파일을 열면 이 화면에만 반영됩니다(서버로 전송되지 않음). 모두에게 반영하려면 <code>data/routes.csv</code>를 교체해 올립니다.</p>
+      <p class="hint">CSV 파일열기로 파일을 열면 이 화면에만 반영됩니다(서버로 전송X). 반영이 필요한 사항은 알려주세요.</p>
       <div class="status" id="status"></div>
     </section>
 
     <section>
       <details>
         <summary>관리자: 공개용 CSV 만들기</summary>
-        <p class="hint">현재 불러온 데이터에 주소로 찾은 위도·경도를 채워 CSV로 내려받습니다. 다음부터는 주소 변환 없이 바로 표시됩니다.</p>
+        <p class="hint">현재 불러온 데이터에 주소로 찾은 위도·경도를 채워 CSV로 내려받습니다.</p>
         <label class="check"><input type="checkbox" id="optMask" checked> 셀러명 가운데 2글자 * 처리 (거점·터미널 제외)</label>
         <label class="check"><input type="checkbox" id="optAddr"> 주소를 앞 3단어(시·군·구/읍·면·동)까지만 남기기</label>
         <div class="row" style="margin-top:8px">
           <button class="btn" id="exportCsv" type="button">CSV 내려받기</button>
         </div>
-        <p class="hint">마스킹은 내려받는 파일에만 적용되고, 지금 화면에는 원본이 그대로 보입니다. 위도·경도와 paths.json에는 정확한 위치가 남습니다.</p>
+        <p class="hint"></p>
         <div class="status" id="exportStatus"></div>
       </details>
     </section>
@@ -150,7 +150,7 @@ details summary{cursor:pointer;font-weight:700;font-size:14px;padding:4px 0}
     <section>
       <details>
         <summary>관리자: 실제 도로 경로 만들기 (선택)</summary>
-        <p class="hint">기본은 경유 순서대로 직선을 잇습니다. 카카오모빌리티 길찾기 API로 실제 도로를 따라가는 선을 만든 뒤 <code>data/paths.json</code>으로 저장해 함께 올리면, 모든 사용자에게 도로 경로가 보입니다. REST API 키는 저장되지 않으며 이 화면에서만 사용됩니다.</p>
+        <p class="hint"></p>
         <div class="row" style="margin-top:8px">
           <input type="password" id="restKey" placeholder="REST API 키" autocomplete="off">
         </div>
